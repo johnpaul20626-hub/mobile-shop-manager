@@ -10,6 +10,7 @@
     "setup": "node server/setup.js",
     "dev": "concurrently -k -n api,web \"node --watch server/dev.js\" \"vite\"",
     "build": "vite build",
+    "build:demo": "vite build --mode demo",
     "seed": "node server/seed.js",
     "test": "node tests/run.js"
   },

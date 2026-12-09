@@ -5,7 +5,19 @@ export const token = {
   clear: () => localStorage.removeItem(KEY),
 }
 
+// The GitHub Pages build has no server, so a stand-in keeps the data in this browser.
+export const DEMO = import.meta.env.VITE_DEMO
+
 export async function api(path, { method = 'GET', body } = {}) {
+  if (DEMO) {
+    const { demoApi } = await import('./demo.js')
+    try {
+      return demoApi(path, method, body, token.get())
+    } catch (e) {
+      if (e.status === 401) window.dispatchEvent(new Event('signed-out'))
+      throw e
+    }
+  }
   let res
   try {
     res = await fetch(`/api${path}`, {

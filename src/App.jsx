@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
-import { api, token } from './api.js'
+import { api, token, DEMO } from './api.js'
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Products from './pages/Products.jsx'
@@ -53,7 +53,7 @@ export default function App() {
     <div className="lg:flex">
       <aside className="no-print hidden lg:flex glass sticky top-4 m-4 h-[calc(100vh-2rem)] w-64 shrink-0 flex-col rounded-[2rem] p-4">
         <div className="mb-6 flex items-center gap-3 px-2">
-          <img src="/icon.svg" alt="" className="h-10 w-10" />
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-10 w-10" />
           <div className="leading-tight"><p className="font-extrabold">Mobile Shop</p><p className="text-xs text-slate-500">Manager</p></div>
         </div>
         <nav className="flex flex-col gap-1">
@@ -75,6 +75,12 @@ export default function App() {
           <span className="mr-auto text-sm font-bold">{user.name} <span className="font-normal capitalize text-slate-500">· {user.role}</span></span>
           {account}
         </div>
+        {DEMO && (
+          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-2 text-xs text-indigo-900">
+            <span><b>Demo version.</b> Data is saved only in this browser, not in MongoDB.</span>
+            <button className="btn-soft btn-sm" onClick={() => { if (window.confirm('Reset all demo data?')) { localStorage.removeItem('shop_demo_data'); window.location.reload() } }}>Reset demo</button>
+          </div>
+        )}
         <Routes>
           {allowed.map((p) => <Route key={p.path} path={p.path} element={<p.element user={user} />} />)}
           <Route path="*" element={<Navigate to={home} replace />} />

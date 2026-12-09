@@ -2,6 +2,9 @@
 
 React + Vite + Tailwind CSS frontend, Node.js + Express API, MongoDB Atlas, JWT login. Deploys to Vercel as one project.
 
+**Live demo:** https://johnpaul20626-hub.github.io/mobile-shop-manager/
+The demo is frontend only: data is saved in your browser, not in MongoDB, and there are no passwords. Run the app locally (below) for the real server, database and login.
+
 ## Pages
 1. **Dashboard** – products, today's sales, revenue, low stock, recent invoices, 12-month chart
 2. **Products** – add, edit, delete, search, filter, low-stock alerts
@@ -30,6 +33,12 @@ npm run dev       # then open http://localhost:5173
 The first sign-in creates the accounts and the 10 sample products. In Compass, connect to `mongodb://localhost:27017` and open the **mobileshop** database to see the data.
 
 Passwords in `.env` are used only while the database has no users. To start over, drop the `mobileshop` database in Compass and restart.
+
+## Updating the live demo
+```bash
+npm run build:demo
+npx gh-pages@6 -d dist --nojekyll
+```
 
 ## Deploying online (optional, later)
 Vercel cannot reach a database on your computer, so a live site needs an online database such as a free MongoDB Atlas cluster.
