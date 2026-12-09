@@ -37,7 +37,7 @@ router.post('/sales', requireAuth, async (req, res) => {
   const wanted = new Map()
   for (const i of body.items) wanted.set(i.product, (wanted.get(i.product) || 0) + i.quantity)
 
-  const sale = await transaction(async (session) => {
+  const sale = await transaction(async (session, onFailure) => {
     const items = []
     for (const [id, qty] of wanted) {
       // Conditional decrement: succeeds only if enough stock exists, so it can never go negative.
@@ -50,6 +50,7 @@ router.post('/sales', requireAuth, async (req, res) => {
         if (!found?.active) throw new HttpError(404, 'A product in the cart no longer exists')
         throw new HttpError(409, `Only ${found.stock} of ${found.name} in stock`)
       }
+      onFailure(() => Product.updateOne({ _id: id }, { $inc: { stock: qty } }))
       items.push({ product: p._id, name: p.name, sku: p.sku, quantity: qty, price: p.sellingPrice, costPrice: p.purchasePrice, gstRate: p.gstRate })
     }
 
@@ -60,6 +61,7 @@ router.post('/sales', requireAuth, async (req, res) => {
 
     const fy = financialYear()
     const counter = await Counter.findByIdAndUpdate(fy, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session })
+    onFailure(() => Counter.updateOne({ _id: fy }, { $inc: { seq: -1 } }))
     const [created] = await Sale.create([{
       invoiceNo: `INV/${fy}/${String(counter.seq).padStart(5, '0')}`,
       requestId: body.requestId,

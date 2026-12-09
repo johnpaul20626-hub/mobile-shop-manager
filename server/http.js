@@ -39,11 +39,37 @@ export function adminOnly(req, _res, next) {
   next()
 }
 
+// MongoDB transactions need a replica set (Atlas has one). A default local install is a
+// single "standalone" server, so there the writes run one at a time and are undone on failure.
+let replicaSet
+async function supportsTransactions() {
+  const info = await mongoose.connection.db.admin().command({ hello: 1 })
+  return Boolean(info.setName) || info.msg === 'isdbgrid'
+}
+
+let queue = Promise.resolve()
+function oneAtATime(work) {
+  const result = queue.then(async () => {
+    const undo = []
+    try {
+      return await work(undefined, (step) => undo.push(step))
+    } catch (err) {
+      for (const step of undo.reverse()) await step()
+      throw err
+    }
+  })
+  queue = result.catch(() => {})
+  return result
+}
+
+// work(session, onFailure): register an undo step with onFailure after each write.
 export async function transaction(work) {
+  replicaSet ??= await supportsTransactions()
+  if (!replicaSet) return oneAtATime(work)
   const session = await mongoose.startSession()
   try {
     let result
-    await session.withTransaction(async () => { result = await work(session) })
+    await session.withTransaction(async () => { result = await work(session, () => {}) })
     return result
   } finally {
     await session.endSession()

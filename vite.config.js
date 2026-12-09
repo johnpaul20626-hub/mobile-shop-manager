@@ -4,6 +4,6 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { '/api': 'http://localhost:5000' } },
-  preview: { proxy: { '/api': 'http://localhost:5000' } },
+  server: { proxy: { '/api': 'http://127.0.0.1:5050' } },
+  preview: { proxy: { '/api': 'http://127.0.0.1:5050' } },
 })

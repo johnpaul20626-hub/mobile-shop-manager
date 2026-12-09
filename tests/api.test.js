@@ -2,7 +2,10 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID, randomBytes } from 'node:crypto'
-import { MongoMemoryReplSet } from 'mongodb-memory-server'
+import { MongoMemoryServer, MongoMemoryReplSet } from 'mongodb-memory-server'
+
+// STANDALONE=1 imitates a default local install (what MongoDB Compass connects to).
+const standalone = process.env.STANDALONE === '1'
 
 const password = randomBytes(12).toString('hex')
 let mongo, server, base, admin, staff, disconnect
@@ -22,7 +25,7 @@ const sell = (token, items, extra = {}) => call('/sales', { token, method: 'POST
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
 
 before(async () => {
-  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+  mongo = standalone ? await MongoMemoryServer.create() : await MongoMemoryReplSet.create({ replSet: { count: 1 } })
   Object.assign(process.env, {
     MONGODB_URI: mongo.getUri('shoptest'), JWT_SECRET: randomBytes(48).toString('hex'),
     ADMIN_EMAIL: 'admin@test.local', ADMIN_PASSWORD: password, STAFF_EMAIL: 'staff@test.local', STAFF_PASSWORD: password,
@@ -129,6 +132,17 @@ test('simultaneous sales cannot oversell', async () => {
   assert.equal((await bySku('GEN-BTS')).stock, 0)
   const numbers = results.filter((r) => r.status === 201).map((r) => r.body.invoiceNo)
   assert.equal(new Set(numbers).size, 3)
+})
+
+test('a purchase that fails part-way leaves stock and cost unchanged', async () => {
+  const supplier = (await call('/suppliers', { token: admin, method: 'POST', body: { name: 'Undo Co', phone: '9111111111' } })).body
+  const cable = await bySku('GEN-TCC')
+  const items = [{ product: cable._id, quantity: 7, unitCost: 1 }, { product: 'a'.repeat(24), quantity: 1, unitCost: 1 }]
+  const res = await call('/purchases', { token: admin, method: 'POST', body: { requestId: randomUUID(), supplier: supplier._id, date: today, items } })
+  assert.equal(res.status, 404)
+  const now = await bySku('GEN-TCC')
+  assert.deepEqual([now.stock, now.purchasePrice], [cable.stock, cable.purchasePrice])
+  await call(`/suppliers/${supplier._id}`, { token: admin, method: 'DELETE' })
 })
 
 test('suppliers, purchases, payments and outstanding balance', async () => {

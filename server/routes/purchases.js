@@ -63,7 +63,7 @@ router.post('/purchases', admin, async (req, res) => {
   const repeat = await Purchase.findOne({ requestId: body.requestId })
   if (repeat) return res.json(repeat)
 
-  const purchase = await transaction(async (session) => {
+  const purchase = await transaction(async (session, onFailure) => {
     if (!(await Supplier.findByIdAndUpdate(body.supplier, { $currentDate: { updatedAt: true } }, { session }))) throw new HttpError(404, 'Supplier not found')
     const items = []
     for (const i of body.items) {
@@ -71,8 +71,9 @@ router.post('/purchases', admin, async (req, res) => {
       const p = await Product.findOneAndUpdate(
         { _id: i.product, active: true },
         { $inc: { stock: i.quantity }, purchasePrice: i.unitCost },
-        { session, returnDocument: 'after' })
+        { session, returnDocument: 'before' })
       if (!p) throw new HttpError(404, 'A selected product no longer exists')
+      onFailure(() => Product.updateOne({ _id: p._id }, { $inc: { stock: -i.quantity }, purchasePrice: p.purchasePrice }))
       const taxable = toPaise(i.unitCost) * i.quantity
       const gst = Math.round((taxable * p.gstRate) / 100)
       items.push({ product: p._id, name: p.name, quantity: i.quantity, unitCost: i.unitCost, gstRate: p.gstRate, taxable: toRupees(taxable), gst: toRupees(gst), total: toRupees(taxable + gst) })
@@ -85,6 +86,7 @@ router.post('/purchases', admin, async (req, res) => {
       requestId: body.requestId, supplier: body.supplier, billNo: body.billNo, date: istDate(body.date),
       items, subtotal: toRupees(sum('taxable')), gst: toRupees(sum('gst')), total: toRupees(total), paid: body.paid,
     }], { session })
+    onFailure(() => Purchase.deleteOne({ _id: created._id }))
     if (body.paid > 0) {
       await SupplierPayment.create([{ requestId: body.requestId, supplier: body.supplier, purchase: created._id, amount: body.paid, method: body.method, date: istDate(body.date) }], { session })
     }
@@ -104,13 +106,15 @@ router.post('/payments', admin, async (req, res) => {
   const repeat = await SupplierPayment.findOne({ requestId: body.requestId })
   if (repeat) return res.json(repeat)
 
-  const payment = await transaction(async (session) => {
+  const payment = await transaction(async (session, onFailure) => {
     const p = await Purchase.findById(body.purchase).session(session)
     if (!p) throw new HttpError(404, 'Purchase not found')
     const due = toPaise(p.total) - toPaise(p.paid)
     if (toPaise(body.amount) > due) throw new HttpError(400, `Only ₹${toRupees(due)} is outstanding on this purchase`)
+    const before = p.paid
     p.paid = toRupees(toPaise(p.paid) + toPaise(body.amount))
     await p.save({ session })
+    onFailure(() => Purchase.updateOne({ _id: p._id }, { paid: before }))
     const [created] = await SupplierPayment.create([{ ...body, supplier: p.supplier, date: istDate(body.date) }], { session })
     return created
   })

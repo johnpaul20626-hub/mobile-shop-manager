@@ -16,32 +16,32 @@ React + Vite + Tailwind CSS frontend, Node.js + Express API, MongoDB Atlas, JWT 
 | Products | Full control | View only, no cost prices |
 | Billing | All invoices | Create bills, see own invoices |
 
-## 1. MongoDB Atlas
-1. At cloud.mongodb.com create a free cluster.
-2. **Database Access**: add a user with "Read and write to any database" and a strong password.
-3. **Network Access**: allow your IP for local use. Vercel has no fixed IP on the free plan, so also add `0.0.0.0/0`; the database is then protected by that password.
-4. **Connect > Drivers**: copy the connection string and put `/mobileshop` before the `?`.
+## Run on your computer (local MongoDB)
+Needs [Node.js](https://nodejs.org) 20.19 or newer and MongoDB Community Server running locally. MongoDB Compass is only the viewer; the server must be installed and running too.
 
-## 2. Run locally (Node 22)
 ```bash
+git clone https://github.com/johnpaul20626-hub/mobile-shop-manager.git
+cd mobile-shop-manager
 npm install
-cp .env.example .env     # fill in the values
-npm run seed             # creates the accounts and the 10 sample products
-npm run dev              # http://localhost:5173
+npm run setup     # creates .env and prints your admin and staff passwords
+npm run dev       # then open http://localhost:5173
 ```
 
-## 3. Deploy on Vercel
-1. Push this folder to GitHub.
-2. vercel.com > **Add New > Project** > import the repository (framework: Vite).
-3. Add these Environment Variables: `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `STAFF_EMAIL`, `STAFF_PASSWORD`, `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `SHOP_GSTIN`.
-4. Deploy, then open `/api/health`. It should return `{"ok":true,"database":true}`.
-5. Sign in. The first request to an empty database creates the accounts and sample products, so no seed step is needed.
+The first sign-in creates the accounts and the 10 sample products. In Compass, connect to `mongodb://localhost:27017` and open the **mobileshop** database to see the data.
+
+Passwords in `.env` are used only while the database has no users. To start over, drop the `mobileshop` database in Compass and restart.
+
+## Deploying online (optional, later)
+Vercel cannot reach a database on your computer, so a live site needs an online database such as a free MongoDB Atlas cluster.
+1. In Atlas create a cluster and database user, and under Network Access allow `0.0.0.0/0`.
+2. In Vercel import this repository and set `MONGODB_URI` (the Atlas string, with `/mobileshop` before the `?`), `JWT_SECRET` (32+ random characters), `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+3. Deploy and open `/api/health`; it should return `{"ok":true,"database":true}`.
 
 ## Tests
 ```bash
 npm test
 ```
-Runs against a temporary local MongoDB (downloaded automatically the first time), never your Atlas data.
+Runs against a temporary MongoDB (downloaded automatically the first time), never your own data. The suite runs twice: as a replica set and as a standalone server.
 
 ## How figures are calculated
 - Selling prices are **before GST**. A bill discount is applied before GST.
@@ -51,6 +51,7 @@ Runs against a temporary local MongoDB (downloaded automatically the first time)
 - Purchase prices and stock in the sample products are made-up demo values.
 
 ## Limits (kept simple on purpose)
+- On a standalone local MongoDB, a failed sale or purchase is undone by the app, but a power cut or crash in the middle of one could leave it half saved. A replica set or Atlas does not have this gap.
 - Saved invoices, purchases and payments cannot be edited or cancelled. There are no returns.
 - No inter-state IGST or HSN codes. Add these before using it for real tax filing.
 - Recent invoices show the latest 50; purchase and payment history the latest 200.
